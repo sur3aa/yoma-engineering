@@ -32,7 +32,7 @@ REMOVED = {
         save.test_another_student_cannot_collect_someone_elses_receipt),
     "one at a time for each student": (
         "PERFORM pg_advisory_xact_lock(hashtextextended(student::TEXT, 0));", "PERFORM pg_sleep(0);",
-        save.test_eight_tabs_send_it_at_the_same_moment),
+        save.test_a_second_tab_waits_for_the_first_and_gets_its_answer),
 }
 
 

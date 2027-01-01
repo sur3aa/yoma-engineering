@@ -1,4 +1,5 @@
 """Work kept on a phone and sent when the internet comes back. However often it arrives, it counts once."""
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
@@ -44,6 +45,21 @@ def test_eight_tabs_send_it_at_the_same_moment(school):
         return send(tab, work)["again"]
     with ThreadPoolExecutor(8) as pool:
         assert sorted(pool.map(press, tabs)) == [False] + [True] * 7
+    assert saved(school) == 1
+
+
+def test_a_second_tab_waits_for_the_first_and_gets_its_answer(school):
+    """The same race without luck: the first tab isn't finished until the second is stuck behind it."""
+    work, first, second = uuid.uuid4(), school.as_(KID), school.as_(KID)
+    with ThreadPoolExecutor(1) as pool:
+        with first.transaction():
+            assert send(first, work)["again"] is False
+            waiting = pool.submit(send, second, work)
+            give_up = time.monotonic() + 10
+            while school.truth("SELECT wait_event_type FROM pg_stat_activity WHERE pid = %s", second.info.backend_pid) != [("Lock",)]:
+                assert not waiting.done() and time.monotonic() < give_up, "the second tab never had to wait"
+                time.sleep(0.01)
+        assert waiting.result(timeout=10)["again"] is True
     assert saved(school) == 1
 
 
