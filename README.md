@@ -44,7 +44,7 @@ You need Python and any empty Postgres 15 or later. With Docker:
 $ docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17
 $ pip install -r requirements.txt
 $ pytest
-48 passed
+49 passed
 ```
 
 Seven of those tests take one protection out of the schema, such as the lock, the age check or the `COALESCE`, and make sure another test notices. A security test that can't fail isn't worth much.
