@@ -32,14 +32,19 @@ def test_a_visitor_can_call_no_function(school):
                            AND has_function_privilege('visitor', oid, 'execute')""") == []
 
 
-def test_every_table_has_row_level_security(school):
+def test_everything_that_can_be_read_follows_row_level_security(school):
+    """A view reads its tables as the person who made it, unless it says security_invoker. A materialized view
+    is a copy and can't have rules at all, so none may be where the website can reach it."""
     assert school.truth("""SELECT relname FROM pg_class WHERE relnamespace = 'app'::regnamespace
-                           AND relkind = 'r' AND NOT relrowsecurity""") == []
+                           AND CASE WHEN relkind IN ('r', 'p') THEN NOT relrowsecurity
+                                    WHEN relkind = 'v' THEN NOT COALESCE(reloptions, '{}') && '{security_invoker=true,security_invoker=on,security_invoker=1}'
+                                    ELSE relkind IN ('m', 'f') END""") == []
 
 
-def test_functions_with_extra_rights_have_a_fixed_search_path(school):
+def test_functions_with_extra_rights_have_an_empty_search_path(school):
+    """A path such as "app" isn't enough. Postgres looks for a temporary table first, and anyone may make one."""
     assert school.truth("""SELECT proname FROM pg_proc WHERE pronamespace IN ('app'::regnamespace, 'private'::regnamespace)
-                           AND prosecdef AND COALESCE(POSITION('search_path' IN proconfig::TEXT), 0) = 0""") == []
+                           AND prosecdef AND NOT COALESCE(proconfig, '{}') @> ARRAY['search_path=""']""") == []
 
 
 def test_a_function_added_later_starts_closed(school):

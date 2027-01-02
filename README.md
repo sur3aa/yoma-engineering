@@ -44,15 +44,16 @@ You need Python and any empty Postgres 15 or later. With Docker:
 $ docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17
 $ pip install -r requirements.txt
 $ pytest
-49 passed
+63 passed
 ```
 
-Seven of those tests take one protection out of the schema, such as the lock, the age check or the `COALESCE`, and make sure another test notices. A security test that can't fail isn't worth much.
+In 18 of those tests the schema is broken on purpose. Thirteen take out one protection, such as the lock, the age check or the `COALESCE`. Five add a mistake that's easy to make later, such as a view that ignores the access rules. Each time, another test has to notice. A security test that can't fail isn't worth much, and [some of mine couldn't](docs/tests-that-could-not-fail.md).
 
 ## Also worth reading
 
 - [Decisions, and what I turned down](docs/decisions.md)
 - [What went wrong](docs/what-went-wrong.md)
+- [Tests that could not fail](docs/tests-that-could-not-fail.md)
 
 The lab is a teaching copy, not the live schema. Every name in it is invented.
 

@@ -31,6 +31,8 @@ sequenceDiagram
 
 **The id belongs to a student.** Receipts are looked up by student *and* id. Otherwise, sending someone else's id would return their answer and quietly lose your own work.
 
+**An id belongs to one piece of work.** If the answer is lost and the student then changes a line, the old id would bring back "saved" for words the server never saw, and the phone would delete them. Yoma's app makes a new id each time something is handed in. The lab doesn't rely on that: the receipt keeps a fingerprint of the words, and other words under the same id are refused, so the phone keeps them.
+
 **The phone sends an age, not a date.** A phone with the wrong year still knows that 3,600 seconds have passed. An age below zero counts as now. Anything over a week old counts for the day it arrives.
 
 **Days are Libyan days.** The server runs on UTC, two hours behind. A lesson finished at half past midnight in Tripoli would count for the day before, and break a practice streak the child had kept.

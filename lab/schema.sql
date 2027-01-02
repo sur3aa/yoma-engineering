@@ -14,7 +14,8 @@ EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 GRANT USAGE ON SCHEMA app TO visitor, signed_in;
 GRANT USAGE ON SCHEMA private TO signed_in;
 
--- New functions start closed. Postgres opens them to everyone unless told otherwise.
+-- New functions start closed. Postgres opens them to everyone unless told otherwise. This covers only
+-- functions made by the role that runs this line, so a test looks at all of them.
 ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 
 -- People -------------------------------------------------------------------------------------------
@@ -53,6 +54,7 @@ CREATE TABLE app.writing (
 CREATE TABLE app.receipts (
   student_id UUID NOT NULL REFERENCES app.students (id),
   work_id UUID NOT NULL,
+  fingerprint BYTEA NOT NULL,    -- of the words, so that other words under the same id are noticed
   answer JSONB NOT NULL,
   received_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY (student_id, work_id)
@@ -65,8 +67,8 @@ CREATE TABLE app.recording_consent (
 );
 
 -- Who is asking? -----------------------------------------------------------------------------------
--- SECURITY DEFINER lets these read tables the caller can't. The empty search_path stops a caller
--- from putting their own "students" table in front of the real one.
+-- SECURITY DEFINER lets these read tables the caller can't. The empty search_path makes every name be
+-- written in full, so a caller can't put their own "students" table in front of the real one.
 
 CREATE FUNCTION private.me() RETURNS UUID LANGUAGE sql STABLE SET search_path = '' AS $$
   SELECT NULLIF(current_setting('request.account', TRUE), '')::UUID;
@@ -151,6 +153,8 @@ DECLARE
   student UUID := private.my_student_id();
   age INTEGER := GREATEST(0, COALESCE(age_seconds, 0));
   done_on DATE;
+  print BYTEA := sha256(convert_to(save_once.body, 'UTF8'));
+  known BYTEA;
   answer JSONB;
 BEGIN
   IF student IS NULL THEN
@@ -162,8 +166,12 @@ BEGIN
   -- an answer, and keeps sending.
   PERFORM pg_advisory_xact_lock(hashtextextended(student::TEXT, 0));
 
-  SELECT r.answer INTO answer FROM app.receipts r WHERE r.student_id = student AND r.work_id = work;
+  SELECT r.answer, r.fingerprint INTO answer, known FROM app.receipts r WHERE r.student_id = student AND r.work_id = work;
   IF FOUND THEN
+    -- Saying "saved" here would make the phone delete words that were never kept.
+    IF known IS DISTINCT FROM print THEN
+      RAISE EXCEPTION 'This id was already used for other work';
+    END IF;
     RETURN answer || '{"again": true}';
   END IF;
 
@@ -174,7 +182,7 @@ BEGIN
 
   INSERT INTO app.writing (student_id, body, written_on) VALUES (student, save_once.body, done_on);
   answer := jsonb_build_object('written_on', done_on);
-  INSERT INTO app.receipts (student_id, work_id, answer) VALUES (student, work, answer);
+  INSERT INTO app.receipts (student_id, work_id, fingerprint, answer) VALUES (student, work, print, answer);
   RETURN answer || '{"again": false}';
 END;
 $$;

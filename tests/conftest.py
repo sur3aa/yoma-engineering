@@ -15,6 +15,7 @@ def fixed(n):
 
 ADMIN, TUTOR, OTHER_TUTOR, PARENT, OTHER_PARENT, KID, ADULT, STRANGER = (fixed(n) for n in range(1, 9))
 KID_RECORD, ADULT_RECORD = fixed(101), fixed(102)
+DAY = 86400
 
 
 class School:
