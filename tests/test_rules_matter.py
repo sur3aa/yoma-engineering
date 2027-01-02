@@ -46,6 +46,9 @@ REMOVED = {
     "late work having a limit of a week": (
         "age > 7 * 86400", "age > 30 * 86400",
         lambda s: save.test_the_day_it_counts_for(s, 8 * DAY, 0)),
+    "noticing other words under the same id": (
+        "IF known IS DISTINCT FROM print THEN", "IF FALSE THEN",
+        save.test_different_words_under_the_same_id_are_never_called_saved),
     "a clock set in the future": (
         "GREATEST(0, COALESCE(age_seconds, 0))", "COALESCE(age_seconds, 0)",
         lambda s: save.test_the_day_it_counts_for(s, -5 * DAY, 0)),

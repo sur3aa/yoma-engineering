@@ -29,12 +29,14 @@ With a *child's* record, `is_adult` is false, and `NULL AND FALSE` is `FALSE`, s
 
 **Row-level security hides rows, not columns.** Staff write private notes on a student's record. If a parent may read the row, they may read the note. So families have no access to the table at all. They call `my_family()`, which chooses the columns.
 
-**New functions are open to everyone.** Postgres lets any role run a new function unless you change the default. One line at the top of the schema closes that, and a test adds a function and checks nobody can call it.
+**New functions are open to everyone.** Postgres lets any role run a new function unless you change the default. One line at the top of the schema closes that, and a test adds a function and checks nobody can call it. The line only covers functions made by the role that ran it. If another role makes one, it starts open again, so a second test looks at every function there is.
 
 **Switching off an account has to work now.** Checking `is_active` only at sign-in leaves the old session working. Here it's part of every rule, so the next query returns nothing.
 
-**`SECURITY DEFINER` needs a fixed `search_path`.** These functions run with the owner's rights. Without a fixed path, a caller who can create tables could put a fake `students` table in front of the real one.
+**`SECURITY DEFINER` needs an empty `search_path`.** These functions run with the owner's rights. Without a fixed path, a caller could put a fake `students` table in front of the real one. A path such as `app` isn't enough: Postgres looks for temporary tables first, and by default anyone may make one. With an empty path, every name has to be written in full.
+
+**A view ignores all of this.** It reads its tables as the person who made it, normally the owner, who sees every row. One view for a class list would show every family everything. It needs `security_invoker`, which came with Postgres 15.
 
 ## How it's tested
 
-Every test opens a connection *as* a person and asks the database directly, with no website in between. Some of the checks look at the whole schema, such as "every table has row-level security", so they also cover tables that don't exist yet.
+Every test opens a connection *as* a person and asks the database directly, with no website in between. Some of the checks look at the whole schema, such as "everything that can be read follows row-level security", so they also cover tables and views that don't exist yet.
