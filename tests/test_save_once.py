@@ -6,10 +6,9 @@ from threading import Barrier
 
 import psycopg
 import pytest
-from conftest import ADULT, KID, KID_RECORD, PARENT
+from conftest import ADULT, DAY, KID, PARENT
 
 SEND = "SELECT app.save_once(%s, %s, %s)"
-DAY = 86400
 
 
 def send(con, work, body="My name is Aisha.", age=0):
@@ -35,6 +34,16 @@ def test_writing_the_same_words_again_on_purpose_is_new_work(school):
     phone = school.as_(KID)
     send(phone, uuid.uuid4()), send(phone, uuid.uuid4())
     assert saved(school) == 2
+
+
+def test_different_words_under_the_same_id_are_never_called_saved(school):
+    """The first answer was lost, the student changed a line, and the phone sent it under the old id."""
+    phone, work = school.as_(KID), uuid.uuid4()
+    send(phone, work)
+    with pytest.raises(psycopg.errors.RaiseException, match="already used"):
+        send(phone, work, body="My name is Aisha. I am eight.")
+    assert send(phone, work)["again"] is True                                          # the old words still have their receipt
+    assert send(phone, uuid.uuid4(), body="My name is Aisha. I am eight.")["again"] is False
 
 
 def test_eight_tabs_send_it_at_the_same_moment(school):
@@ -81,7 +90,16 @@ def test_a_parent_cannot_hand_in_work(school):
         send(school.as_(PARENT), uuid.uuid4())
 
 
-@pytest.mark.parametrize("age, counted", [(0, 0), (2 * DAY, 2 * DAY), (40 * DAY, 0), (-5 * DAY, 0)],
-                         ids=["now", "two days late", "too late", "a clock set in the future"])
+@pytest.mark.parametrize("age, counted", [(0, 0), (2 * DAY, 2 * DAY), (6 * DAY, 6 * DAY), (8 * DAY, 0), (-5 * DAY, 0)],
+                         ids=["now", "two days late", "six days late", "too late", "a clock set in the future"])
 def test_the_day_it_counts_for(school, age, counted):
     assert send(school.as_(KID), uuid.uuid4(), age=age)["written_on"] == libyan_day(school, counted)
+
+
+def test_work_done_just_after_midnight_in_libya(school):
+    """11 pm in UTC is 1 am the next day in Libya. Libya and UTC share a date for 22 hours out of 24, so a
+    test that only uses "now" would pass with the wrong time zone unless it ran late in the evening."""
+    age, day = school.truth("""
+        WITH last AS (SELECT MAX(t) AS at FROM generate_series(date_trunc('day', NOW(), 'UTC') - INTERVAL '1 hour', NOW(), '1 day') AS t)
+        SELECT EXTRACT(EPOCH FROM NOW() - at)::INT, ((at AT TIME ZONE 'UTC')::DATE + 1)::TEXT FROM last""")[0]
+    assert send(school.as_(KID), uuid.uuid4(), age=age)["written_on"] == day

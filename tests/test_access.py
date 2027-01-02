@@ -32,12 +32,12 @@ def test_a_visitor_can_call_no_function(school):
                            AND has_function_privilege('visitor', oid, 'execute')""") == []
 
 
-def test_every_table_has_row_level_security(school):
+def test_everything_that_can_be_read_follows_row_level_security(school):
     assert school.truth("""SELECT relname FROM pg_class WHERE relnamespace = 'app'::regnamespace
                            AND relkind = 'r' AND NOT relrowsecurity""") == []
 
 
-def test_functions_with_extra_rights_have_a_fixed_search_path(school):
+def test_functions_with_extra_rights_have_an_empty_search_path(school):
     assert school.truth("""SELECT proname FROM pg_proc WHERE pronamespace IN ('app'::regnamespace, 'private'::regnamespace)
                            AND prosecdef AND COALESCE(POSITION('search_path' IN proconfig::TEXT), 0) = 0""") == []
 
