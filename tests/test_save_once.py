@@ -82,7 +82,8 @@ def test_refused_work_leaves_no_receipt(school):
 def test_another_student_cannot_collect_someone_elses_receipt(school):
     work = uuid.uuid4()
     send(school.as_(KID), work)
-    assert send(school.as_(ADULT), work, body="My name is Omar.")["again"] is False
+    assert send(school.as_(ADULT), work)["again"] is False      # the same words, so only the student differs
+    assert saved(school) == 2
 
 
 def test_a_parent_cannot_hand_in_work(school):
